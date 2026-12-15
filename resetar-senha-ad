@@ -1,0 +1,64 @@
+# Como resetar a senha de um usuário no Active Directory
+
+**Categoria:** Contas e acessos | **Nível:** N1 | **Tempo estimado:** 5 min
+
+## Sintoma
+O usuário não consegue entrar no computador. Aparece "O nome de usuário ou
+senha está incorreto" ou "A senha expirou".
+
+## Causa provável
+- Esqueceu a senha
+- Senha expirou pela política de segurança
+- Conta bloqueada por tentativas erradas (veja o passo 7)
+
+## Antes de começar
+- [ ] Confirme a identidade do usuário (chamado aberto, ligação de retorno ou aprovação do gestor)
+- [ ] Verifique se você tem permissão para resetar senhas no domínio
+- [ ] Confira se a conta está ativa (não desativada)
+
+## Solução (interface gráfica)
+1. Acesse o servidor (SRV-DC01) ou um PC com RSAT instalado.
+2. Abra **Usuários e Computadores do Active Directory** (`dsa.msc`).
+3. Navegue até a OU do usuário. Ex.: `lab.local > Ricarte LTDA > RH`.
+   Se não achar, clique com o botão direito no domínio e escolha **Localizar**.
+4. Clique com o botão direito no usuário e escolha **Redefinir senha...**
+5. Digite uma senha temporária que siga a política de complexidade.
+6. Marque **O usuário deve alterar a senha no próximo logon**.
+7. Se a conta estiver bloqueada, marque também **Desbloquear a conta do usuário**.
+8. Clique em **OK**.
+
+📸 *print: tela de Redefinir senha com as caixas marcadas*
+
+## Solução (PowerShell)
+```powershell
+# Reseta a senha (digite a nova senha quando pedir)
+Set-ADAccountPassword -Identity "maria.silva" -Reset -NewPassword (Read-Host -AsSecureString "Nova senha")
+
+# Obriga a trocar no próximo logon
+Set-ADUser -Identity "maria.silva" -ChangePasswordAtLogon $true
+
+# Desbloqueia a conta (se necessário)
+Unlock-ADAccount -Identity "maria.silva"
+```
+
+## Como validar
+1. No PC do usuário (ex.: PC-CLIENTE01), faça login com a senha temporária.
+2. O Windows deve pedir uma nova senha.
+3. Para conferir pelo servidor:
+```powershell
+Get-ADUser maria.silva -Properties LockedOut, PasswordLastSet |
+  Select Name, LockedOut, PasswordLastSet
+```
+`LockedOut` deve estar `False` e `PasswordLastSet` com a data de agora.
+
+## Quando escalar para o N2
+- Você não tem permissão para resetar a conta
+- A conta está desativada ou expirada
+- O bloqueio volta toda hora (pode ser senha antiga salva em outro dispositivo ou suspeita de ataque)
+- Erro de "acesso negado" ou de replicação entre controladores de domínio
+
+## Observações
+- **Nunca** envie a senha por e-mail ou chat em texto aberto. Use um canal seguro.
+- Resetar a senha e desbloquear a conta são ações diferentes. Às vezes só o desbloqueio resolve.
+- Registre tudo no chamado: quem solicitou, como confirmou a identidade e o horário.
+- Em ambientes com Microsoft 365 sincronizado, a nova senha pode levar alguns minutos para valer na nuvem.
