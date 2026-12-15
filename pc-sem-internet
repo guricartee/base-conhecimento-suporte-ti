@@ -1,0 +1,120 @@
+# Como diagnosticar um PC sem internet (ping, ipconfig e DNS)
+
+**Categoria:** Rede e VPN | **Nível:** N1 | **Tempo estimado:** 10 a 15 min
+
+## Sintoma
+O usuário abre o navegador e aparece "Sem conexão com a internet" ou
+"Não foi possível acessar esse site". Outras pessoas da mesma área estão navegando normalmente (ou não: veja o passo 1).
+
+## Causa provável
+- Cabo solto ou Wi-Fi desconectado
+- PC sem IP válido (DHCP não entregou endereço)
+- Gateway ou rede fora do ar
+- Problema de DNS (a internet funciona, mas os nomes não resolvem)
+- Proxy ou configuração de rede incorreta
+
+## Antes de começar
+- [ ] Pergunte se **só esse PC** está sem internet ou se **mais gente** está afetada
+- [ ] Confirme se o problema é com todos os sites ou só com um
+- [ ] Se for mais de uma pessoa, pule para "Quando escalar": pode ser falha de rede
+
+## Passo a passo
+
+### 1. Verifique o básico (físico)
+- Cabo de rede bem encaixado? Luz da porta acesa?
+- Wi-Fi ligado? Modo avião desativado?
+- Tente outra porta, outro cabo ou outra rede Wi-Fi, se possível.
+
+### 2. Veja o IP do computador
+Abra o **Prompt de Comando** e rode:
+```
+ipconfig /all
+```
+Olhe os campos **Endereço IPv4**, **Gateway Padrão** e **Servidores DNS**.
+
+| O que aparece | O que significa |
+|---|---|
+| `192.168.x.x` / `10.x.x.x` com gateway preenchido | IP normal, vá para o passo 3 |
+| `169.254.x.x` | O PC não recebeu IP do DHCP (APIPA) |
+| Sem IP ou "Mídia desconectada" | Problema físico ou adaptador desativado |
+
+📸 *print: saída do ipconfig /all*
+
+### 3. Teste a conectividade em camadas
+Do mais perto para o mais longe:
+```
+ping 127.0.0.1          ← testa a pilha TCP/IP do próprio PC
+ping <IP do próprio PC> ← testa a placa de rede
+ping <gateway>          ← testa a comunicação com a rede local
+ping 8.8.8.8            ← testa a saída para a internet (sem DNS)
+ping google.com         ← testa a resolução de nomes (DNS)
+```
+
+| Onde falhou | Provável causa |
+|---|---|
+| 127.0.0.1 | Pilha TCP/IP corrompida (passo 5) |
+| IP do próprio PC | Placa de rede com problema ou desativada |
+| Gateway | Cabo, Wi-Fi, switch ou DHCP (passo 4) |
+| 8.8.8.8 | Falha do roteador/firewall ou do link de internet (escalar) |
+| Só google.com | **Problema de DNS** (passo 6) |
+
+📸 *print: sequência de pings mostrando onde falha*
+
+### 4. Renove o IP (caso do 169.254.x.x ou falha no gateway)
+```
+ipconfig /release
+ipconfig /renew
+```
+Rode `ipconfig` de novo. Se o IP ainda for 169.254.x.x, o servidor DHCP
+pode estar fora do ar ou sem endereços disponíveis. Escale.
+
+### 5. Reinicie a pilha de rede (se nem o 127.0.0.1 respondeu)
+Execute como **administrador**:
+```
+netsh winsock reset
+netsh int ip reset
+```
+Reinicie o computador depois.
+
+### 6. Corrija o DNS (ping no IP funciona, no nome não)
+Limpe o cache:
+```
+ipconfig /flushdns
+```
+Teste a resolução:
+```
+nslookup google.com
+```
+Se der erro, confira o DNS configurado em **Painel de Controle > Central de
+Rede > Alterar as configurações do adaptador > Propriedades > IPv4**.
+Em rede corporativa, o ideal é **obter DNS automaticamente**. Para testar, use temporariamente `8.8.8.8`.
+
+### 7. Reinicie o adaptador
+Desative e ative a placa de rede em *Alterar as configurações do adaptador*, ou:
+```
+netsh interface set interface "Ethernet" disable
+netsh interface set interface "Ethernet" enable
+```
+(Troque "Ethernet" pelo nome do seu adaptador, como "Wi-Fi".)
+
+### 8. Cheque proxy e VPN
+- **Configurações > Rede e Internet > Proxy**: desative proxy manual indevido.
+- Se o usuário usa VPN, desconecte e teste de novo.
+
+## Como validar
+1. `ipconfig` mostra IP válido (não 169.254.x.x) e gateway preenchido.
+2. `ping 8.8.8.8` e `ping google.com` respondem.
+3. O usuário abre o navegador e acessa os sites normalmente.
+
+## Quando escalar para o N2
+- Mais de um usuário ou setor afetado (suspeita de switch, roteador ou link)
+- O DHCP não entrega IP mesmo após `/release` e `/renew`
+- `ping` no gateway falha em vários PCs
+- Falha no ping para 8.8.8.8 com o gateway respondendo normalmente
+- Você precisa alterar configuração de switch, roteador ou firewall
+
+## Observações
+- **Sempre teste em camadas.** Pingar direto o google.com não diz onde está o problema.
+- `ping` bloqueado nem sempre significa falha: alguns firewalls bloqueiam ICMP.
+- Anote no chamado o resultado do `ipconfig /all` e de cada ping. Isso acelera o N2.
+- Em rede corporativa, evite fixar IP ou DNS manualmente sem autorização.
