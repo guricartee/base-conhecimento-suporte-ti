@@ -1,0 +1,93 @@
+# Como resolver impressora offline ou fila de impressão travada
+
+**Categoria:** Impressoras | **Nível:** N1 | **Tempo estimado:** 10 min
+
+## Sintoma
+- A impressora aparece como **"Offline"** ou **"Erro"** no Windows
+- O documento fica como **"Imprimindo..."** ou **"Em espera"** e nunca sai
+- Não dá pra cancelar o trabalho na fila
+
+## Causa provável
+- Impressora desligada, sem papel ou com erro físico
+- Impressora sem rede (cabo ou Wi-Fi) ou com IP diferente do configurado
+- Serviço de spooler travado ou trabalho corrompido na fila
+- Opção "Usar impressora offline" ativada sem querer
+- Driver desatualizado ou corrompido
+
+## Antes de começar
+- [ ] A impressora está ligada, sem papel preso e sem erro no visor?
+- [ ] O problema é **só nesse PC** ou outras pessoas também não imprimem?
+- [ ] Qual impressora é: USB ou de rede? Qual o nome e o IP?
+
+## Passo a passo
+
+### 1. Confira o estado da impressora
+Abra **Configurações > Bluetooth e dispositivos > Impressoras e scanners**
+e clique na impressora. Veja se o status é "Pronta", "Offline" ou "Erro".
+
+📸 *print: lista de impressoras com status offline*
+
+### 2. Desative o modo offline
+1. Abra a impressora e clique em **Abrir fila de impressão**.
+2. No menu **Impressora**, desmarque **Usar impressora offline**.
+3. Teste imprimindo uma página de teste.
+
+### 3. Teste a comunicação (impressoras de rede)
+Descubra o IP em **Propriedades da impressora > Portas** (ou pelo visor da própria impressora) e teste:
+```
+ping 192.168.10.50
+```
+| Resultado | O que significa |
+|---|---|
+| Responde | Impressora na rede, siga para o passo 4 |
+| Sem resposta | Impressora desligada, sem rede ou com outro IP. Verifique cabo/Wi-Fi e o IP no visor |
+
+### 4. Limpe a fila e reinicie o spooler
+Se um trabalho trava a fila, essa é a solução mais comum.
+
+**Pelo Prompt de Comando (como administrador):**
+```
+net stop spooler
+del /Q /F /S "%systemroot%\System32\spool\PRINTERS\*.*"
+net start spooler
+```
+
+**Pelo PowerShell (como administrador):**
+```powershell
+# Vê o que está na fila
+Get-PrintJob -PrinterName "Impressora-RH"
+
+# Remove os trabalhos travados
+Get-PrintJob -PrinterName "Impressora-RH" | Remove-PrintJob
+
+# Reinicia o serviço
+Restart-Service -Name Spooler
+```
+
+📸 *print: comandos executados com sucesso*
+
+### 5. Defina a impressora correta como padrão
+Em **Impressoras e scanners**, confira se o Windows não está mandando a impressão para outra (ex.: "Microsoft Print to PDF" ou impressora de outro setor).
+
+### 6. Remova e reinstale a impressora (se continuar com erro)
+1. Remova a impressora em **Impressoras e scanners**.
+2. Reinstale pelo servidor de impressão (`\\servidor\impressora`) ou adicione pelo IP, seguindo o padrão da empresa.
+3. Se pedir driver, use o do fabricante e do modelo exato.
+
+## Como validar
+1. O status da impressora aparece como **Pronta**.
+2. A fila de impressão está vazia.
+3. Uma **página de teste** sai corretamente.
+4. O usuário imprime o documento que precisava.
+
+## Quando escalar para o N2
+- Várias pessoas sem imprimir (pode ser servidor de impressão ou rede)
+- A impressora não responde ao ping mesmo ligada e com cabo/Wi-Fi OK
+- Erro de driver que exige alterar o servidor de impressão ou GPO
+- Defeito físico (fusor, toner, rolo): acionar manutenção ou fornecedor
+
+## Observações
+- **Sempre** pergunte se alguém mais está com o problema antes de mexer no PC.
+- Reiniciar o spooler cancela **todos** os trabalhos da fila. Avise o usuário.
+- Prefira **nome DNS ou IP fixo reservado** para impressoras: IP que muda causa muito chamado repetido.
+- Anote no chamado: modelo, IP, o que foi testado e o resultado.
